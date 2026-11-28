@@ -19,27 +19,33 @@ async function InvoiceContent({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const session = await requireRole(["ADMIN", "EMPLOYEE", "SELLER"]);
+  const session = await requireRole(["ADMIN", "EMPLOYEE", "SELLER", "REP"]);
   const { id: idParam } = await params;
   const id = Number(idParam);
 
   if (!Number.isInteger(id) || id <= 0) notFound();
 
-  const invoice = await prisma.invoice.findFirst({
-    where: {
-      id,
-      ...(session.role === "SELLER" ? { userId: session.userId } : {}),
-    },
-    include: {
-      customer: true,
-      user: { select: { name: true } },
-      order: { select: { id: true } },
-      items: {
-        include: { product: { select: { name: true } } },
-        orderBy: { id: "asc" },
+ 
+const invoice = await prisma.invoice.findFirst({
+  where: {
+    id,
+    ...(session.role === "SELLER"
+      ? { userId: session.userId }
+      : {}),
+  },
+  include: {
+    customer: true,
+    user: { select: { name: true } },
+    order: { select: { id: true } },
+    items: {
+      include: {
+        product: { select: { name: true } },
       },
+      orderBy: { id: "asc" },
     },
-  });
+  },
+});
+
 
   if (!invoice) notFound();
 

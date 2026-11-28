@@ -1,3 +1,4 @@
+
 "use server";
 
 import { revalidatePath } from "next/cache";
@@ -9,61 +10,90 @@ type Result =
   | { ok: true; updated: boolean }
   | { ok: false; error: string };
 
-const MARKER = "تقرير يومي للمندوب";
-
-// المندوب يرسل تقرير نهاية اليوم للمدير. الأرقام تُحسب في السيرفر ولا تُؤخذ من الواجهة.
-// إرسال التقرير مرة ثانية في نفس اليوم يحدّث تقرير اليوم بدل ما يكرره.
+// إرسال تقرير نهاية اليوم للمندوب.
+// الحسابات تتم على السيرفر ولا نعتمد على أرقام الواجهة.
 export async function submitDailyReport(input: {
   note?: string;
 }): Promise<Result> {
   const session = await getSession();
+
   if (!session || session.role !== "REP") {
     return { ok: false, error: "غير مسموح بإرسال التقرير" };
   }
 
   const note =
-    typeof input?.note === "string" ? input.note.trim().slice(0, 300) : "";
+    typeof input?.note === "string"
+      ? input.note.trim().slice(0, 300)
+      : "";
 
   try {
     const d = await computeRepDaily(session.userId);
 
-    const existing = await prisma.shiftReport.findFirst({
-      where: { userId: session.userId, periodStart: d.today },
-      select: { id: true },
+    // بداية اليوم بتوقيت السعودية
+    const now = new Date();
+
+    const riyadhDate = new Date(
+      now.toLocaleString("en-US", {
+        timeZone: "Asia/Riyadh",
+      }),
+    );
+
+    riyadhDate.setHours(0, 0, 0, 0);
+
+    const reportDate = riyadhDate;
+
+    // البحث عن تقرير اليوم للمندوب نفسه
+    const existing = await prisma.dailyReport.findFirst({
+      where: {
+        userId: session.userId,
+        reportDate,
+      },
+      select: {
+        id: true,
+      },
     });
 
     const data = {
-      periodStart: d.today,
-      closedAt: new Date(),
+      reportDate,
       invoiceCount: d.invoiceCount,
       totalSales: d.totalSales,
-      cashSales: d.cashSales,
-      halfCreditSales: d.halfCreditSales,
-      creditSales: d.creditSales,
-      openingCash: 0,
-      expectedCash: 0,
       collected: d.collected,
-      // "له بره": إجمالي المتبقي على عملاء المندوب
-      creditAmount: d.outstanding,
-      countedCash: null,
-      difference: null,
-      note: note ? `${MARKER}: ${note}` : MARKER,
+      creditToday: d.creditToday,
+      outstanding: d.outstanding,
+      note: note || null,
+      sentAt: new Date(),
     };
 
     if (existing) {
-      await prisma.shiftReport.update({ where: { id: existing.id }, data });
+      await prisma.dailyReport.update({
+        where: {
+          id: existing.id,
+        },
+        data,
+      });
     } else {
-      await prisma.shiftReport.create({
-        data: { ...data, userId: session.userId },
+      await prisma.dailyReport.create({
+        data: {
+          ...data,
+          userId: session.userId,
+        },
       });
     }
 
     revalidatePath("/rep");
-    revalidatePath("/shift-reports");
     revalidatePath("/dashboard");
-    return { ok: true, updated: !!existing };
+    revalidatePath("/daily-reports");
+
+    return {
+      ok: true,
+      updated: !!existing,
+    };
   } catch (error) {
     console.error("submitDailyReport failed:", error);
-    return { ok: false, error: "حدث خطأ أثناء إرسال التقرير، حاول مرة أخرى" };
+
+    return {
+      ok: false,
+      error: "حدث خطأ أثناء إرسال التقرير، حاول مرة أخرى",
+    };
   }
 }

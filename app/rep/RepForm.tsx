@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -25,6 +24,7 @@ import {
 
 import { createInvoice } from "../invoices/actions";
 import { ui } from "../../lib/ui";
+import NewCustomerButton from "./NewCustomerButton";
 
 type ProductOption = {
   id: number;
@@ -107,7 +107,15 @@ export default function RepForm({
 }: RepFormProps) {
   // حماية من عدم تمرير القوائم من الصفحة الأم
   const products = Array.isArray(productsProp) ? productsProp : [];
-  const customers = Array.isArray(customersProp) ? customersProp : [];
+
+  const [extraCustomers, setExtraCustomers] = useState<CustomerOption[]>([]);
+
+  // العملاء من السيرفر + أي عميل اتضاف حالًا من الزرار
+  const customers = useMemo(() => {
+    const base = Array.isArray(customersProp) ? customersProp : [];
+    const ids = new Set(base.map((c) => c.id));
+    return [...base, ...extraCustomers.filter((c) => !ids.has(c.id))];
+  }, [customersProp, extraCustomers]);
 
   const [quantities, setQuantities] = useState<
     Record<number, number>
@@ -119,8 +127,8 @@ export default function RepForm({
   const [note, setNote] = useState("");
 
   const [stage, setStage] = useState<
-    "SELECT" | "REVIEW" | "DONE"
-  >("SELECT");
+    "CUSTOMER" | "SELECT" | "REVIEW" | "DONE"
+  >("CUSTOMER");
 
   const [paymentType, setPaymentType] =
     useState<PaymentType>("CASH");
@@ -136,6 +144,24 @@ export default function RepForm({
   const successRef = useRef<HTMLElement | null>(null);
 
   const [pending, startTransition] = useTransition();
+
+  // يستقبل العميل الجديد من زرار "عميل جديد" ويختاره تلقائيًا
+  useEffect(() => {
+    const onCreated = (e: Event) => {
+      const c = (e as CustomEvent<{ id: number; name: string }>).detail;
+      if (!c?.id) return;
+
+      setExtraCustomers((prev) =>
+        prev.some((x) => x.id === c.id)
+          ? prev
+          : [...prev, { id: c.id, name: c.name }]
+      );
+      setCustomerId(String(c.id));
+    };
+
+    window.addEventListener("customer:created", onCreated);
+    return () => window.removeEventListener("customer:created", onCreated);
+  }, []);
 
   const productById = useMemo(
     () =>
@@ -446,7 +472,7 @@ export default function RepForm({
 
   function newSale() {
     setReceipt(null);
-    setStage("SELECT");
+    setStage("CUSTOMER");
     setError("");
   }
 
@@ -481,12 +507,101 @@ export default function RepForm({
       {/* Operational interface */}
       <div className="min-w-0 space-y-4 pb-28 sm:space-y-5 sm:pb-0 print:hidden">
 
+        {stage === "CUSTOMER" && (
+          <section className={`${ui.card} min-w-0 space-y-4`}>
+            <div className="flex items-start gap-2">
+              <UserRound className="mt-0.5 h-5 w-5 shrink-0 text-gray-500" />
+              <div className="min-w-0">
+                <h3 className="font-bold text-gray-900">بيانات العميل أولًا</h3>
+                <p className="mt-1 text-xs leading-5 text-gray-500">اختار العميل أو أضف عميل جديد، وبعدها ابدأ الفاتورة.</p>
+              </div>
+            </div>
+
+            <div className="min-w-0 space-y-3">
+              <div className="flex items-start gap-2">
+                <UserRound className="mt-0.5 h-5 w-5 shrink-0 text-gray-500" />
+                <div className="min-w-0">
+                  <h3 className="font-bold text-gray-900">بيانات العميل</h3>
+                  <p className="mt-1 text-[11px] leading-5 text-gray-500 sm:text-xs">
+                    اختيار العميل اختياري، لكنه مطلوب لمتابعة المديونية والتحصيلات.
+                  </p>
+                </div>
+              </div>
+
+
+              <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                <select
+                  value={customerId}
+                  onChange={(event) => setCustomerId(event.target.value)}
+                  aria-label="اختيار العميل"
+                  className={`${ui.input} min-h-12 w-full min-w-0`}
+                >
+                  <option value="">بدون عميل</option>
+                  {customers.map((customer) => (
+                    <option key={customer.id} value={customer.id}>
+                      {customer.name}
+                    </option>
+                  ))}
+                </select>
+                <div className="w-full sm:w-auto sm:min-w-[150px]">
+                  <NewCustomerButton />
+                </div>
+              </div>
+              <textarea
+                value={note}
+                onChange={(event) =>
+                  setNote(event.target.value)
+                }
+                maxLength={300}
+                rows={2}
+                placeholder="ملاحظة على عملية البيع (اختياري)"
+                aria-label="ملاحظة على عملية البيع"
+                className={`${ui.input} min-h-20 w-full resize-y`}
+              />
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="rep-place-name"
+                  className="block text-sm font-bold text-gray-800"
+                >
+                  اسم المكان أو المحل على الفاتورة
+                </label>
+                <input
+                  id="rep-place-name"
+                  type="text"
+                  maxLength={120}
+                  value={placeName}
+                  onChange={(event) => setPlaceName(event.target.value)}
+                  placeholder="مثال: سوبر ماركت النور"
+                  className={`${ui.input} min-h-12 w-full`}
+                />
+                <p className="text-[11px] leading-5 text-gray-500">
+                  الاسم هيظهر في الفاتورة المطبوعة. الخانة اختيارية.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={!selectedCustomer}
+              onClick={() => { setError(""); setStage("SELECT"); }}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              ابدأ الفاتورة <ShoppingCart className="h-4 w-4" />
+            </button>
+            {!selectedCustomer && <p className="text-center text-xs text-amber-700">اختيار العميل مطلوب للمتابعة.</p>}
+          </section>
+        )}
+
         {/* ================================== */}
         {/* PRODUCT SELECTION */}
         {/* ================================== */}
 
         {stage === "SELECT" && (
           <>
+            <button type="button" onClick={() => { setError(""); setStage("CUSTOMER"); }} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+              <UserRound className="h-4 w-4" /> تعديل بيانات العميل
+            </button>
             <section className="min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:p-5">
               <div className="mb-4 flex min-w-0 items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
@@ -653,75 +768,6 @@ export default function RepForm({
               )}
             </section>
 
-            {/* Customer details */}
-            <section className={`${ui.card} min-w-0 space-y-3`}>
-              <div className="flex items-center gap-2">
-                <UserRound className="h-5 w-5 text-gray-500" />
-
-                <div>
-                  <h3 className="font-bold text-gray-900">
-                    بيانات العميل
-                  </h3>
-
-                  <p className="mt-1 text-[11px] leading-5 text-gray-500 sm:text-xs">
-                    اختيار العميل اختياري، لكنه مطلوب لمتابعة المديونية والتحصيلات.
-                  </p>
-                </div>
-              </div>
-
-              <select
-                value={customerId}
-                onChange={(event) =>
-                  setCustomerId(event.target.value)
-                }
-                aria-label="اختيار العميل"
-                className={`${ui.input} min-h-12 w-full`}
-              >
-                <option value="">بدون عميل</option>
-
-                {customers.map((customer) => (
-                  <option
-                    key={customer.id}
-                    value={customer.id}
-                  >
-                    {customer.name}
-                  </option>
-                ))}
-              </select>
-
-              <textarea
-                value={note}
-                onChange={(event) =>
-                  setNote(event.target.value)
-                }
-                maxLength={300}
-                rows={2}
-                placeholder="ملاحظة على عملية البيع (اختياري)"
-                aria-label="ملاحظة على عملية البيع"
-                className={`${ui.input} min-h-20 w-full resize-y`}
-              />
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="rep-place-name"
-                  className="block text-sm font-bold text-gray-800"
-                >
-                  اسم المكان أو المحل على الفاتورة
-                </label>
-                <input
-                  id="rep-place-name"
-                  type="text"
-                  maxLength={120}
-                  value={placeName}
-                  onChange={(event) => setPlaceName(event.target.value)}
-                  placeholder="مثال: سوبر ماركت النور"
-                  className={`${ui.input} min-h-12 w-full`}
-                />
-                <p className="text-[11px] leading-5 text-gray-500">
-                  الاسم هيظهر في الفاتورة المطبوعة. الخانة اختيارية.
-                </p>
-              </div>
-            </section>
 
             {error && (
               <p

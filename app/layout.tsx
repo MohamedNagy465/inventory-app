@@ -1,11 +1,8 @@
-
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import "./globals.css";
-
 import AppHeader from "./components/AppHeader";
 import Sidebar from "./components/Sidebar";
-
 export const metadata: Metadata = {
   applicationName: "نظام المخزون",
   title: "نظام المخزون",
@@ -16,7 +13,6 @@ export const metadata: Metadata = {
     title: "نظام المخزون",
   },
 };
-
 export default function RootLayout({
   children,
 }: {

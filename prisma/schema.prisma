@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client"
   output   = "../app/generated/prisma"
@@ -13,16 +14,18 @@ model User {
   name     String
   email    String @unique
   password String
-  role     String @default("EMPLOYEE") // ADMIN | EMPLOYEE | SELLER | REP
+  role     String @default("EMPLOYEE")
 
   invoices       Invoice[]
   orders         Order[]
   stockMovements StockMovement[]
-  payments       Payment[]       @relation("RepPayments")
+  payments       Payment[] @relation("RepPayments")
   purchases      Purchase[]
   shiftReports   ShiftReport[]
   shiftSessions  ShiftSession[]
-  expenses       Expense[]
+  dailyReports  DailyReport[]
+  expenses      Expense[]
+  quotations    Quotation[]
 
   createdAt DateTime @default(now())
 }
@@ -34,12 +37,13 @@ model Product {
   price      Float
   costPrice  Float   @default(0)
   stock      Int     @default(0)
-  lowStockAt Int     @default(5)
+  lowStockAt Int    @default(5)
 
   items          InvoiceItem[]
   orderItems     OrderItem[]
   stockMovements StockMovement[]
   purchaseItems  PurchaseItem[]
+  quotationItems QuotationItem[]
 }
 
 model Customer {
@@ -47,20 +51,21 @@ model Customer {
   name  String
   phone String?
 
-  invoices Invoice[]
-  orders   Order[]
-  payments Payment[]
+  invoices    Invoice[]
+  orders      Order[]
+  payments    Payment[]
+  quotations Quotation[]
 }
 
 model Invoice {
   id            Int      @id @default(autoincrement())
   date          DateTime @default(now())
   placeName     String?
-  total         Float    @default(0) // الإجمالي النهائي بعد الخصم
-  discount      Float    @default(0) // قيمة الخصم الممنوح
+  total         Float    @default(0)
+  discount      Float    @default(0)
   paidAmount    Float    @default(0)
-  paymentType   String   @default("CASH") // CASH | CREDIT | HALF_CREDIT
-  paymentMethod String? // CASH | WALLET | TRANSFER
+  paymentType   String   @default("CASH")
+  paymentMethod String?
 
   customerId Int?
   customer   Customer? @relation(fields: [customerId], references: [id])
@@ -83,12 +88,12 @@ model InvoiceItem {
 
   quantity  Int
   unitPrice Float
-  unitCost  Float @default(0) // تكلفة الوحدة وقت إصدار الفاتورة
+  unitCost  Float @default(0)
 }
 
 model Order {
   id        Int      @id @default(autoincrement())
-  status    String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  status    String   @default("PENDING")
   note      String?
   createdAt DateTime @default(now())
 
@@ -117,7 +122,7 @@ model OrderItem {
 
 model StockMovement {
   id            Int     @id @default(autoincrement())
-  type          String // IN | OUT | ADJUSTMENT | RETURN
+  type          String
   quantity      Int
   previousStock Int
   newStock      Int
@@ -129,7 +134,6 @@ model StockMovement {
   userId Int
   user   User @relation(fields: [userId], references: [id])
 
-  // ربط حركة المخزون بفاتورة الشراء عند وجودها
   purchaseId Int?
   purchase   Purchase? @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
 
@@ -145,7 +149,7 @@ model Payment {
   id            Int      @id @default(autoincrement())
   amount        Float
   note          String?
-  paymentMethod String? // CASH | WALLET | TRANSFER
+  paymentMethod String?
   createdAt     DateTime @default(now())
 
   customerId Int
@@ -163,7 +167,6 @@ model Payment {
   @@index([createdAt])
 }
 
-// فاتورة شراء من المورد
 model Purchase {
   id                Int      @id @default(autoincrement())
   supplierName      String?
@@ -184,7 +187,6 @@ model Purchase {
   @@index([userId])
 }
 
-// المنتجات والكميات وأسعار الشراء داخل فاتورة التوريد
 model PurchaseItem {
   id Int @id @default(autoincrement())
 
@@ -201,7 +203,6 @@ model PurchaseItem {
   @@index([productId])
 }
 
-// الوردية المفتوحة: بتبدأ برصيد الدرج وبتتقفل بتقرير
 model ShiftSession {
   id          Int       @id @default(autoincrement())
   userId      Int
@@ -224,13 +225,37 @@ model ShiftReport {
   cashSales       Float
   halfCreditSales Float
   creditSales     Float
-  openingCash     Float    @default(0) // رصيد بداية الدرج
-  expectedCash    Float    @default(0) // المفروض في الدرج = البداية + التحصيل
-  collected       Float // المتحصل نقداً خلال الوردية
-  creditAmount    Float // المتبقي آجل
-  countedCash     Float? // اللي عدّه البائع فعلاً
-  difference      Float? // الفعلي ناقص المفروض
+  openingCash     Float    @default(0)
+  expectedCash    Float    @default(0)
+  collected       Float
+  creditAmount   Float
+  countedCash     Float?
+  difference      Float?
   note            String?
+}
+
+// تقرير نهاية اليوم للمندوب
+model DailyReport {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id])
+
+  reportDate  DateTime @default(now())
+
+  invoiceCount Int
+  totalSales   Float
+  collected    Float
+  creditToday Float
+  outstanding  Float
+
+  note        String?
+  sentAt      DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, reportDate])
+  @@index([reportDate])
+  @@index([userId])
 }
 
 // المصروفات
@@ -249,4 +274,51 @@ model Expense {
   @@index([date])
   @@index([category])
   @@index([userId])
+}
+
+// عروض الأسعار
+model Quotation {
+  id          Int      @id @default(autoincrement())
+  quotationNo String   @unique
+  date        DateTime @default(now())
+  expiryDate  DateTime?
+  status      String   @default("DRAFT")
+
+  subtotal    Float    @default(0)
+  discount   Float    @default(0)
+  total      Float    @default(0)
+  note       String?
+
+  customerId Int?
+  customer   Customer? @relation(fields: [customerId], references: [id])
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  items QuotationItem[]
+
+  convertedInvoiceId Int? @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([date])
+  @@index([status])
+  @@index([customerId])
+}
+
+// تفاصيل منتجات عرض السعر
+model QuotationItem {
+  id          Int       @id @default(autoincrement())
+  quotationId Int
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  productId Int
+  product   Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  quantity  Int
+  unitPrice Float
+
+  @@index([quotationId])
+  @@index([productId])
 }

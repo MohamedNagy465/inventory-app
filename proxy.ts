@@ -65,12 +65,18 @@ export default async function proxy(request: NextRequest) {
   }
 
   // البائع للفواتير بس، والمندوب لصفحته بس
-  if (
-    (session.role === "SELLER" || session.role === "REP") &&
-    !pathname.startsWith(home)
-  ) {
-    return NextResponse.redirect(new URL(home, request.url));
-  }
+ // البائع للفواتير فقط، والمندوب للـ REP والفواتير
+if (session.role === "SELLER" && !pathname.startsWith("/invoices")) {
+  return NextResponse.redirect(new URL(home, request.url));
+}
+
+if (
+  session.role === "REP" &&
+  !pathname.startsWith("/rep") &&
+  !pathname.startsWith("/invoices")
+) {
+  return NextResponse.redirect(new URL(home, request.url));
+}
 
   // المستخدمين للمدير بس
   if (pathname.startsWith("/users") && session.role !== "ADMIN") {

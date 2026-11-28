@@ -18,7 +18,7 @@ import {
 import { prisma } from "../../lib/prisma";
 import { requireRole } from "../../lib/auth";
 import { ui } from "../../lib/ui";
-import RepForm from "./RepForm";
+import NewTransactionPanel from "./NewTransactionPanel";
 
 const ORDERS_LIMIT = 20;
 const STATUSES = ["PENDING", "APPROVED", "REJECTED"] as const;
@@ -226,30 +226,13 @@ async function RepContent({
 
   return (
     <div className="w-full min-w-0 space-y-7 sm:space-y-8">
-      {/* Rep-only transaction form. Admin cannot create an invoice or sale here. */}
+      {/* Rep-only new sale panel. Form is collapsed by default. */}
       {!isAdmin ? (
-        <section id="new-transaction" className="scroll-mt-6">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-bold text-gray-900">عملية جديدة</h2>
-              <p className="mt-1 text-sm text-gray-500">
-                سجّل عملية بيع مباشرة، وسيتم إصدار الفاتورة وخصم المخزون بعد التأكيد.
-              </p>
-            </div>
-          </div>
-          <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
-            <RepForm
-              products={products.map(({ id, name, price, stock }) => ({
-                id,
-                name,
-                price,
-                stock,
-              }))}
-              customers={customers.map(({ id, name }) => ({ id, name }))}
-              repName={repName}
-            />
-          </div>
-        </section>
+        <NewTransactionPanel
+          products={products.map(({ id, name, price, stock }) => ({ id, name, price, stock }))}
+          customers={customers.map(({ id, name }) => ({ id, name }))}
+          repName={repName}
+        />
       ) : (
         <section className="rounded-2xl border border-blue-100 bg-blue-50/60 p-5 sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -426,141 +409,6 @@ async function RepContent({
         </div>
       </section>
 
-      {/* Orders */}
-      <section>
-        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-gray-900">
-              {isAdmin ? "طلبات جميع المندوبين" : "طلباتي السابقة"}
-            </h2>
-            <p className="mt-1 text-sm text-gray-500">
-              {isAdmin
-                ? "تابع حالة الطلب واسم المندوب والعميل"
-                : "متابعة الطلبات التي سجلتها من مسار الطلبات؛ البيع المباشر يظهر في سجل الفواتير أعلاه"}
-            </p>
-          </div>
-          {shownTotal > ORDERS_LIMIT && (
-            <span className="text-xs text-gray-500">
-              آخر {ORDERS_LIMIT} من {formatNumber(shownTotal)} طلب
-            </span>
-          )}
-        </div>
-
-        <div className="w-full min-w-0 overflow-hidden rounded-xl border border-gray-200 bg-white">
-          <nav
-            aria-label="تصفية الطلبات"
-            className="flex max-w-full overflow-x-auto border-b border-gray-200 px-2"
-          >
-            {tabs.map((tab) => {
-              const active = (filter ?? "ALL") === tab.value;
-              return (
-                <Link
-                  key={tab.value}
-                  href={tab.value === "ALL" ? "/rep" : `/rep?status=${tab.value}`}
-                  scroll={false}
-                  aria-current={active ? "page" : undefined}
-                  className={`-mb-px shrink-0 border-b-2 px-3 py-3 text-sm font-semibold sm:px-4 ${
-                    active
-                      ? "border-blue-600 text-blue-700"
-                      : "border-transparent text-gray-500 hover:text-gray-700"
-                  }`}
-                >
-                  {tab.label}
-                  <span className="mr-1.5 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
-                    {formatNumber(counts[tab.value] ?? 0)}
-                  </span>
-                </Link>
-              );
-            })}
-          </nav>
-
-          {orders.length === 0 ? (
-            <div className="flex flex-col items-center px-5 py-14 text-center">
-              <Inbox className="mb-3 h-10 w-10 text-gray-300" aria-hidden="true" />
-              <h3 className="font-bold text-gray-900">
-                {filter ? "لا توجد طلبات في هذه الحالة" : "لا توجد طلبات بعد"}
-              </h3>
-              {!isAdmin && !filter && (
-                <>
-                  <p className="mt-1 text-sm text-gray-500">
-                    ستظهر طلباتك هنا عند استخدام مسار الطلبات. أما البيع المباشر فستجده في سجل الفواتير أعلاه.
-                  </p>
-                  <Link
-                    href="#new-transaction"
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    بدء أول عملية بيع
-                  </Link>
-                </>
-              )}
-            </div>
-          ) : (
-            <ul className="divide-y divide-gray-100">
-              {orders.map((order) => (
-                <li
-                  key={order.id}
-                  className="flex min-w-0 flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-gray-900">طلب #{order.id}</span>
-                      <StatusBadge status={order.status} />
-                    </div>
-
-                    <p className="mt-1.5 text-sm text-gray-800">
-                      {order.customer ? (
-                        <Link
-                          href={`/customers/${order.customer.id}`}
-                          className="font-semibold text-blue-600 hover:underline"
-                        >
-                          {order.customer.name}
-                        </Link>
-                      ) : (
-                        "بدون عميل"
-                      )}
-                    </p>
-
-                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
-                      <span className="inline-flex items-center gap-1">
-                        <Package className="h-3.5 w-3.5" aria-hidden="true" />
-                        {formatNumber(order._count.items)} أصناف
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                        {formatDate(order.createdAt)}
-                      </span>
-                      {isAdmin && (
-                        <span className="inline-flex items-center gap-1">
-                          <User className="h-3.5 w-3.5" aria-hidden="true" />
-                          المندوب: {order.rep.name}
-                        </span>
-                      )}
-                    </div>
-
-                    {order.note && (
-                      <p className="mt-2 break-words text-sm text-gray-600">
-                        <span className="font-semibold text-gray-700">ملاحظة: </span>
-                        {order.note}
-                      </p>
-                    )}
-                  </div>
-
-                  {order.invoiceId && (
-                    <Link
-                      href={`/invoices/${order.invoiceId}`}
-                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-gray-300 px-3.5 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
-                    >
-                      <FileText className="h-4 w-4" aria-hidden="true" />
-                      فتح الفاتورة
-                    </Link>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
     </div>
   );
 }
@@ -583,6 +431,13 @@ export default function RepPage({
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Link
+            href="/shift-reports"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 hover:bg-gray-50"
+          >
+            <FileText className="h-4 w-4" aria-hidden="true" />
+            التقارير
+          </Link>
           <Link
             href="/collections"
             className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 hover:bg-gray-50"

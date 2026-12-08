@@ -37,7 +37,10 @@ export async function createPurchase(
   }
 
   if (session.role !== "ADMIN") {
-    return { ok: false, error: "غير مسموح إلا للمدير بتسجيل المشتريات" };
+    return {
+      ok: false,
+      error: "غير مسموح إلا للمدير بتسجيل المشتريات",
+    };
   }
 
   if (!input || !Array.isArray(input.items) || input.items.length === 0) {
@@ -49,8 +52,10 @@ export async function createPurchase(
   }
 
   const supplierName = input.supplierName?.trim().slice(0, 150) || null;
+
   const supplierInvoiceNo =
     input.supplierInvoiceNo?.trim().slice(0, 100) || null;
+
   const note = input.note?.trim().slice(0, 500) || null;
 
   const items = input.items.map((item) => ({
@@ -86,8 +91,23 @@ export async function createPurchase(
 
   try {
     const result = await prisma.$transaction(async (tx) => {
-      const productIds = items.map((item) => item.productId);
+      // التأكد من وجود المستخدم في قاعدة البيانات
+      const user = await tx.user.findUnique({
+        where: {
+          id: session.userId,
+        },
+        select: {
+          id: true,
+        },
+      });
 
+      if (!user) {
+        throw new Error(
+          `المستخدم غير موجود في قاعدة البيانات. User ID: ${session.userId}`
+        );
+      }
+
+      // التأكد من وجود جميع المنتجات
       const products = await tx.product.findMany({
         where: {
           id: { in: productIds },
@@ -116,7 +136,7 @@ export async function createPurchase(
           supplierInvoiceNo,
           note,
           total,
-          userId: session.userId,
+          userId: user.id,
           items: {
             create: items.map((item) => ({
               productId: item.productId,
@@ -136,9 +156,13 @@ export async function createPurchase(
         }
 
         const updatedProduct = await tx.product.update({
-          where: { id: item.productId },
+          where: {
+            id: item.productId,
+          },
           data: {
-            stock: { increment: item.quantity },
+            stock: {
+              increment: item.quantity,
+            },
           },
           select: {
             stock: true,
@@ -156,7 +180,7 @@ export async function createPurchase(
             newStock,
             note: `إضافة من فاتورة شراء رقم #${purchase.id}`,
             productId: item.productId,
-            userId: session.userId,
+            userId: user.id,
             purchaseId: purchase.id,
           },
         });
@@ -177,6 +201,8 @@ export async function createPurchase(
       ...result,
     };
   } catch (error) {
+    console.error("CREATE PURCHASE ERROR:", error);
+
     return {
       ok: false,
       error:

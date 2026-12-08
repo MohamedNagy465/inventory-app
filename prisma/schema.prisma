@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client"
   output   = "../app/generated/prisma"
@@ -26,6 +25,7 @@ model User {
   dailyReports  DailyReport[]
   expenses      Expense[]
   quotations    Quotation[]
+  accountingReports AccountingReport[]
 
   createdAt DateTime @default(now())
 }
@@ -47,20 +47,22 @@ model Product {
 }
 
 model Customer {
-  id    Int     @id @default(autoincrement())
-  name  String
-  phone String?
+  id         Int     @id @default(autoincrement())
+  name       String
+  phone      String?
+  shopName   String? // اسم المحل
+  taxNumber  String? // السجل الضريبي
 
-  invoices    Invoice[]
-  orders      Order[]
-  payments    Payment[]
+  invoices   Invoice[]
+  orders     Order[]
+  payments   Payment[]
   quotations Quotation[]
 }
+
 
 model Invoice {
   id            Int      @id @default(autoincrement())
   date          DateTime @default(now())
-  placeName     String?
   total         Float    @default(0)
   discount      Float    @default(0)
   paidAmount    Float    @default(0)
@@ -77,6 +79,7 @@ model Invoice {
   order    Order?
   payments Payment[]
 }
+
 
 model InvoiceItem {
   id        Int     @id @default(autoincrement())
@@ -321,4 +324,31 @@ model QuotationItem {
 
   @@index([quotationId])
   @@index([productId])
+}
+
+// التقرير اليومي المعتمد (نسخة محفوظة من أرقام اليوم)
+model AccountingReport {
+  id         Int      @id @default(autoincrement())
+  reportDate String   @unique // YYYY-MM-DD بتوقيت الرياض، تقرير واحد لكل يوم
+
+  invoiceCount   Int   @default(0)
+  sales          Float @default(0) // إجمالي مبيعات اليوم
+  cashSales      Float @default(0) // المدفوع من فواتير اليوم
+  creditSales    Float @default(0) // آجل اليوم (المتبقي على فواتير اليوم)
+  oldCollections Float @default(0) // تحصيلات اليوم على فواتير سابقة
+  inputs         Float @default(0) // مدخلات = المدفوع + التحصيلات
+  purchases      Float @default(0) // مشتريات
+  fuel           Float @default(0) // بنزين
+  otherExpenses  Float @default(0) // مصروفات أخرى
+  outstanding    Float @default(0) // إجمالي المتبقي على كل العملاء وقت الاعتماد
+
+  note String?
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }

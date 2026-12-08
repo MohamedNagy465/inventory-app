@@ -51,7 +51,6 @@ type PaymentMethod = "CASH" | "WALLET" | "TRANSFER";
 type Receipt = {
   invoiceId: number;
   customer: string;
-  placeName: string;
   note: string;
   items: CartItem[];
   subtotal: number;
@@ -114,16 +113,17 @@ export default function RepForm({
   const customers = useMemo(() => {
     const base = Array.isArray(customersProp) ? customersProp : [];
     const ids = new Set(base.map((c) => c.id));
-    return [...base, ...extraCustomers.filter((c) => !ids.has(c.id))];
+
+    return [
+      ...base,
+      ...extraCustomers.filter((c) => !ids.has(c.id)),
+    ];
   }, [customersProp, extraCustomers]);
 
-  const [quantities, setQuantities] = useState<
-    Record<number, number>
-  >({});
+  const [quantities, setQuantities] = useState<Record<number, number>>({});
 
   const [search, setSearch] = useState("");
   const [customerId, setCustomerId] = useState("");
-  const [placeName, setPlaceName] = useState("");
   const [note, setNote] = useState("");
 
   const [stage, setStage] = useState<
@@ -132,6 +132,7 @@ export default function RepForm({
 
   const [paymentType, setPaymentType] =
     useState<PaymentType>("CASH");
+
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>("CASH");
 
@@ -141,6 +142,7 @@ export default function RepForm({
 
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [error, setError] = useState("");
+
   const successRef = useRef<HTMLElement | null>(null);
 
   const [pending, startTransition] = useTransition();
@@ -149,6 +151,7 @@ export default function RepForm({
   useEffect(() => {
     const onCreated = (e: Event) => {
       const c = (e as CustomEvent<{ id: number; name: string }>).detail;
+
       if (!c?.id) return;
 
       setExtraCustomers((prev) =>
@@ -156,10 +159,12 @@ export default function RepForm({
           ? prev
           : [...prev, { id: c.id, name: c.name }]
       );
+
       setCustomerId(String(c.id));
     };
 
     window.addEventListener("customer:created", onCreated);
+
     return () => window.removeEventListener("customer:created", onCreated);
   }, []);
 
@@ -200,10 +205,13 @@ export default function RepForm({
   );
 
   const subtotal = subtotalCents / 100;
+
   const parsedDiscount = Number(discountInput);
+
   const discountCents = Number.isFinite(parsedDiscount)
     ? Math.round(parsedDiscount * 100)
     : 0;
+
   const roundedDiscount = discountCents / 100;
 
   const hasInvalidDiscount =
@@ -215,6 +223,7 @@ export default function RepForm({
   const totalCents = hasInvalidDiscount
     ? subtotalCents
     : subtotalCents - discountCents;
+
   const total = totalCents / 100;
 
   const itemCount = items.reduce(
@@ -295,7 +304,8 @@ export default function RepForm({
     product: ProductOption,
     rawValue: string
   ) {
-    const parsed = rawValue.trim() === "" ? 0 : Number(rawValue);
+    const parsed =
+      rawValue.trim() === "" ? 0 : Number(rawValue);
 
     if (!Number.isFinite(parsed)) return;
 
@@ -305,6 +315,7 @@ export default function RepForm({
     );
 
     setError("");
+
     setQuantities((current) => ({
       ...current,
       [product.id]: quantity,
@@ -315,7 +326,6 @@ export default function RepForm({
     setQuantities({});
     setSearch("");
     setCustomerId("");
-    setPlaceName("");
     setNote("");
     setPaymentType("CASH");
     setPaymentMethod("CASH");
@@ -419,9 +429,9 @@ export default function RepForm({
           customerId: customerId
             ? Number(customerId)
             : null,
-          placeName: placeName.trim() || null,
           paymentType,
-          paymentMethod: roundedPaidAmount > 0 ? paymentMethod : null,
+          paymentMethod:
+            roundedPaidAmount > 0 ? paymentMethod : null,
           discount: roundedDiscount,
           paidAmount: roundedPaidAmount,
           items: receiptItems.map((item) => ({
@@ -438,7 +448,6 @@ export default function RepForm({
         setReceipt({
           invoiceId: result.invoiceId,
           customer: customerName,
-          placeName: placeName.trim(),
           note,
           items: receiptItems,
           subtotal: result.total + result.discount,
@@ -482,7 +491,6 @@ export default function RepForm({
       ? {
           invoiceId: 0,
           customer: selectedCustomer?.name ?? "بدون عميل",
-          placeName: placeName.trim(),
           note,
           items,
           subtotal,
@@ -490,7 +498,8 @@ export default function RepForm({
           total,
           date: new Date().toLocaleString("en-GB"),
           paymentType,
-          paymentMethod: roundedPaidAmount > 0 ? paymentMethod : null,
+          paymentMethod:
+            roundedPaidAmount > 0 ? paymentMethod : null,
           repName,
           paidAmount: roundedPaidAmount,
           remaining,
@@ -511,85 +520,88 @@ export default function RepForm({
           <section className={`${ui.card} min-w-0 space-y-4`}>
             <div className="flex items-start gap-2">
               <UserRound className="mt-0.5 h-5 w-5 shrink-0 text-gray-500" />
+
               <div className="min-w-0">
-                <h3 className="font-bold text-gray-900">بيانات العميل أولًا</h3>
-                <p className="mt-1 text-xs leading-5 text-gray-500">اختار العميل أو أضف عميل جديد، وبعدها ابدأ الفاتورة.</p>
+                <h3 className="font-bold text-gray-900">
+                  بيانات العميل أولًا
+                </h3>
+
+                <p className="mt-1 text-xs leading-5 text-gray-500">
+                  اختار العميل أو أضف عميل جديد، وبعدها ابدأ الفاتورة.
+                </p>
               </div>
             </div>
 
             <div className="min-w-0 space-y-3">
               <div className="flex items-start gap-2">
                 <UserRound className="mt-0.5 h-5 w-5 shrink-0 text-gray-500" />
+
                 <div className="min-w-0">
-                  <h3 className="font-bold text-gray-900">بيانات العميل</h3>
+                  <h3 className="font-bold text-gray-900">
+                    بيانات العميل
+                  </h3>
+
                   <p className="mt-1 text-[11px] leading-5 text-gray-500 sm:text-xs">
                     اختيار العميل اختياري، لكنه مطلوب لمتابعة المديونية والتحصيلات.
                   </p>
                 </div>
               </div>
 
-
               <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                 <select
                   value={customerId}
-                  onChange={(event) => setCustomerId(event.target.value)}
+                  onChange={(event) =>
+                    setCustomerId(event.target.value)
+                  }
                   aria-label="اختيار العميل"
                   className={`${ui.input} min-h-12 w-full min-w-0`}
                 >
                   <option value="">بدون عميل</option>
+
                   {customers.map((customer) => (
-                    <option key={customer.id} value={customer.id}>
+                    <option
+                      key={customer.id}
+                      value={customer.id}
+                    >
                       {customer.name}
                     </option>
                   ))}
                 </select>
+
                 <div className="w-full sm:w-auto sm:min-w-[150px]">
                   <NewCustomerButton />
                 </div>
               </div>
+
               <textarea
                 value={note}
-                onChange={(event) =>
-                  setNote(event.target.value)
-                }
+                onChange={(event) => setNote(event.target.value)}
                 maxLength={300}
                 rows={2}
                 placeholder="ملاحظة على عملية البيع (اختياري)"
                 aria-label="ملاحظة على عملية البيع"
                 className={`${ui.input} min-h-20 w-full resize-y`}
               />
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="rep-place-name"
-                  className="block text-sm font-bold text-gray-800"
-                >
-                  اسم المكان أو المحل على الفاتورة
-                </label>
-                <input
-                  id="rep-place-name"
-                  type="text"
-                  maxLength={120}
-                  value={placeName}
-                  onChange={(event) => setPlaceName(event.target.value)}
-                  placeholder="مثال: سوبر ماركت النور"
-                  className={`${ui.input} min-h-12 w-full`}
-                />
-                <p className="text-[11px] leading-5 text-gray-500">
-                  الاسم هيظهر في الفاتورة المطبوعة. الخانة اختيارية.
-                </p>
-              </div>
             </div>
 
             <button
               type="button"
               disabled={!selectedCustomer}
-              onClick={() => { setError(""); setStage("SELECT"); }}
+              onClick={() => {
+                setError("");
+                setStage("SELECT");
+              }}
               className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              ابدأ الفاتورة <ShoppingCart className="h-4 w-4" />
+              ابدأ الفاتورة
+              <ShoppingCart className="h-4 w-4" />
             </button>
-            {!selectedCustomer && <p className="text-center text-xs text-amber-700">اختيار العميل مطلوب للمتابعة.</p>}
+
+            {!selectedCustomer && (
+              <p className="text-center text-xs text-amber-700">
+                اختيار العميل مطلوب للمتابعة.
+              </p>
+            )}
           </section>
         )}
 
@@ -599,9 +611,18 @@ export default function RepForm({
 
         {stage === "SELECT" && (
           <>
-            <button type="button" onClick={() => { setError(""); setStage("CUSTOMER"); }} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
-              <UserRound className="h-4 w-4" /> تعديل بيانات العميل
+            <button
+              type="button"
+              onClick={() => {
+                setError("");
+                setStage("CUSTOMER");
+              }}
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+            >
+              <UserRound className="h-4 w-4" />
+              تعديل بيانات العميل
             </button>
+
             <section className="min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:p-5">
               <div className="mb-4 flex min-w-0 items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
@@ -631,9 +652,7 @@ export default function RepForm({
 
                 <input
                   value={search}
-                  onChange={(event) =>
-                    setSearch(event.target.value)
-                  }
+                  onChange={(event) => setSearch(event.target.value)}
                   placeholder="ابحث عن منتج بالاسم..."
                   aria-label="البحث عن منتج"
                   className={`${ui.input} min-h-12 w-full pe-10`}
@@ -643,8 +662,7 @@ export default function RepForm({
               {/* Products grid */}
               <div className="mt-4 grid min-w-0 grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 xl:grid-cols-3 sm:gap-3">
                 {visibleProducts.map((product) => {
-                  const quantity =
-                    quantities[product.id] ?? 0;
+                  const quantity = quantities[product.id] ?? 0;
 
                   const outOfStock = product.stock <= 0;
                   const maxed = quantity >= product.stock;
@@ -661,9 +679,7 @@ export default function RepForm({
                       <button
                         type="button"
                         disabled={outOfStock || maxed}
-                        onClick={() =>
-                          changeQuantity(product, 1)
-                        }
+                        onClick={() => changeQuantity(product, 1)}
                         className="w-full min-w-0 text-right disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <div className="flex min-w-0 items-start justify-between gap-2">
@@ -688,8 +704,8 @@ export default function RepForm({
                               outOfStock
                                 ? "bg-red-100 text-red-700"
                                 : product.stock <= 5
-                                ? "bg-amber-100 text-amber-700"
-                                : "bg-emerald-100 text-emerald-700"
+                                  ? "bg-amber-100 text-amber-700"
+                                  : "bg-emerald-100 text-emerald-700"
                             }`}
                           >
                             {outOfStock
@@ -717,6 +733,7 @@ export default function RepForm({
                           >
                             الكمية
                           </label>
+
                           <input
                             id={`quantity-${product.id}`}
                             type="number"
@@ -727,7 +744,10 @@ export default function RepForm({
                             value={quantity}
                             disabled={outOfStock}
                             onChange={(event) =>
-                              setProductQuantity(product, event.target.value)
+                              setProductQuantity(
+                                product,
+                                event.target.value
+                              )
                             }
                             className="h-11 w-full max-w-24 rounded-xl border border-blue-200 bg-blue-50 text-center text-lg font-extrabold text-blue-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:opacity-40"
                             aria-label={`كمية ${product.name}`}
@@ -767,7 +787,6 @@ export default function RepForm({
                 </div>
               )}
             </section>
-
 
             {error && (
               <p
@@ -856,22 +875,19 @@ export default function RepForm({
               </div>
 
               {/* Customer */}
-              <div className="mb-4 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="mb-4">
                 <div className="flex min-w-0 items-start gap-3 rounded-xl bg-gray-50 p-3">
                   <UserRound className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
+
                   <div className="min-w-0">
-                    <p className="text-[11px] text-gray-500">العميل</p>
+                    <p className="text-[11px] text-gray-500">
+                      العميل
+                    </p>
+
                     <p className="mt-1 break-words text-sm font-bold text-gray-900">
                       {selectedCustomer?.name ?? "بدون عميل"}
                     </p>
                   </div>
-                </div>
-
-                <div className="min-w-0 rounded-xl bg-blue-50 p-3">
-                  <p className="text-[11px] text-blue-600">اسم المكان على الفاتورة</p>
-                  <p className="mt-1 break-words text-sm font-bold text-blue-800">
-                    {placeName.trim() || "غير محدد"}
-                  </p>
                 </div>
               </div>
 
@@ -912,7 +928,10 @@ export default function RepForm({
                           سعر الوحدة
                         </p>
 
-                        <p className="mt-1 break-all text-xs font-bold text-gray-800" dir="ltr">
+                        <p
+                          className="mt-1 break-all text-xs font-bold text-gray-800"
+                          dir="ltr"
+                        >
                           {formatMoney(item.unitPrice)}
                         </p>
                       </div>
@@ -922,7 +941,10 @@ export default function RepForm({
                           الإجمالي
                         </p>
 
-                        <p className="mt-1 break-all text-xs font-extrabold text-blue-700" dir="ltr">
+                        <p
+                          className="mt-1 break-all text-xs font-extrabold text-blue-700"
+                          dir="ltr"
+                        >
                           {formatMoney(
                             item.quantity * item.unitPrice
                           )}
@@ -986,6 +1008,7 @@ export default function RepForm({
               <div className="mb-4 min-w-0 rounded-xl border border-amber-200 bg-amber-50/60 p-3 sm:p-4">
                 <div className="mb-3 flex items-center gap-2">
                   <Wallet className="h-5 w-5 text-amber-700" />
+
                   <label
                     htmlFor="rep-discount"
                     className="text-sm font-bold text-gray-800"
@@ -1005,11 +1028,15 @@ export default function RepForm({
                     value={discountInput}
                     onChange={(event) => {
                       const nextValue = event.target.value;
+
                       setDiscountInput(nextValue);
 
                       // حدّث اقتراح الدفعة تلقائيًا ما دام المستخدم لم يخصصها بنفسه.
                       const nextDiscount = Number(nextValue);
-                      const nextDiscountCents = Math.round(nextDiscount * 100);
+                      const nextDiscountCents = Math.round(
+                        nextDiscount * 100
+                      );
+
                       if (
                         !paidAmountEdited &&
                         paymentType !== "CASH" &&
@@ -1020,6 +1047,7 @@ export default function RepForm({
                       ) {
                         const nextTotal =
                           (subtotalCents - nextDiscountCents) / 100;
+
                         setPaidAmountInput(
                           paymentType === "CREDIT"
                             ? "0"
@@ -1039,7 +1067,10 @@ export default function RepForm({
                 </p>
 
                 {hasInvalidDiscount && (
-                  <p role="alert" className="mt-2 text-xs font-semibold text-red-600">
+                  <p
+                    role="alert"
+                    className="mt-2 text-xs font-semibold text-red-600"
+                  >
                     أدخل خصمًا صحيحًا من صفر وحتى {formatMoney(subtotal)}.
                   </p>
                 )}
@@ -1081,9 +1112,11 @@ export default function RepForm({
                   className={`${ui.input} min-h-12 w-full bg-white`}
                 >
                   <option value="CASH">كاش كامل</option>
+
                   <option value="HALF_CREDIT">
                     نصف كاش والباقي آجل
                   </option>
+
                   <option value="CREDIT">
                     آجل كامل أو دفعة مقدمة
                   </option>
@@ -1123,34 +1156,38 @@ export default function RepForm({
                   </div>
                 )}
 
-                {/* Collection method: how the received amount was paid */}
-                {Number.isFinite(parsedPaidAmount) && parsedPaidAmount > 0 && parsedPaidAmount <= total && (
-                  <div className="mt-4 min-w-0">
-                    <label
-                      htmlFor="rep-payment-method"
-                      className="mb-1.5 block text-xs font-bold text-gray-800 sm:text-sm"
-                    >
-                      وسيلة التحصيل
-                    </label>
+                {/* Collection method */}
+                {Number.isFinite(parsedPaidAmount) &&
+                  parsedPaidAmount > 0 &&
+                  parsedPaidAmount <= total && (
+                    <div className="mt-4 min-w-0">
+                      <label
+                        htmlFor="rep-payment-method"
+                        className="mb-1.5 block text-xs font-bold text-gray-800 sm:text-sm"
+                      >
+                        وسيلة التحصيل
+                      </label>
 
-                    <select
-                      id="rep-payment-method"
-                      value={paymentMethod}
-                      onChange={(event) =>
-                        setPaymentMethod(event.target.value as PaymentMethod)
-                      }
-                      className={`${ui.input} min-h-12 w-full bg-white`}
-                    >
-                      <option value="CASH">كاش</option>
-                      <option value="WALLET">محفظة إلكترونية</option>
-                      <option value="TRANSFER">تحويل بنكي</option>
-                    </select>
+                      <select
+                        id="rep-payment-method"
+                        value={paymentMethod}
+                        onChange={(event) =>
+                          setPaymentMethod(
+                            event.target.value as PaymentMethod
+                          )
+                        }
+                        className={`${ui.input} min-h-12 w-full bg-white`}
+                      >
+                        <option value="CASH">كاش</option>
+                        <option value="WALLET">محفظة إلكترونية</option>
+                        <option value="TRANSFER">تحويل بنكي</option>
+                      </select>
 
-                    <p className="mt-2 text-[11px] leading-5 text-gray-500 sm:text-xs">
-                      اختر الوسيلة التي استلمت بها المبلغ المدفوع الآن.
-                    </p>
-                  </div>
-                )}
+                      <p className="mt-2 text-[11px] leading-5 text-gray-500 sm:text-xs">
+                        اختر الوسيلة التي استلمت بها المبلغ المدفوع الآن.
+                      </p>
+                    </div>
+                  )}
 
                 {/* Payment summary */}
                 <div className="mt-4 space-y-3 border-t border-emerald-100 pt-4 text-sm">
@@ -1293,12 +1330,6 @@ export default function RepForm({
               رقم الفاتورة #{receipt.invoiceId}
             </p>
 
-            {receipt.placeName && (
-              <p className="mt-2 text-sm font-bold text-blue-700">
-                {receipt.placeName}
-              </p>
-            )}
-
             <p className="mt-3 break-all text-3xl font-extrabold text-gray-900 sm:text-4xl">
               {formatMoney(receipt.total)}
             </p>
@@ -1308,6 +1339,7 @@ export default function RepForm({
                 <span className="text-gray-500">
                   إجمالي المنتجات
                 </span>
+
                 <strong className="break-all text-gray-800" dir="ltr">
                   {formatMoney(receipt.subtotal)}
                 </strong>
@@ -1317,6 +1349,7 @@ export default function RepForm({
                 <span className="text-gray-500">
                   الخصم
                 </span>
+
                 <strong className="break-all text-amber-700" dir="ltr">
                   -{formatMoney(receipt.discount)}
                 </strong>
@@ -1326,6 +1359,7 @@ export default function RepForm({
                 <span className="font-semibold text-gray-700">
                   الصافي بعد الخصم
                 </span>
+
                 <strong className="break-all text-gray-900" dir="ltr">
                   {formatMoney(receipt.total)}
                 </strong>
@@ -1407,10 +1441,22 @@ export default function RepForm({
         >
           <style>{`
             @page { size: A4; margin: 11mm; }
+
             @media print {
-              html, body { margin: 0 !important; background: #fff !important; }
-              body * { visibility: hidden !important; }
-              #rep-invoice-print, #rep-invoice-print * { visibility: visible !important; }
+              html, body {
+                margin: 0 !important;
+                background: #fff !important;
+              }
+
+              body * {
+                visibility: hidden !important;
+              }
+
+              #rep-invoice-print,
+              #rep-invoice-print * {
+                visibility: visible !important;
+              }
+
               #rep-invoice-print {
                 display: block !important;
                 position: absolute !important;
@@ -1422,11 +1468,22 @@ export default function RepForm({
                 background: #fff !important;
                 color: #0f172a !important;
               }
-              #rep-invoice-print table { width: 100%; border-collapse: collapse; }
-              #rep-invoice-print thead { display: table-header-group; }
-              #rep-invoice-print tr, #rep-invoice-print .no-print-break {
-                break-inside: avoid; page-break-inside: avoid;
+
+              #rep-invoice-print table {
+                width: 100%;
+                border-collapse: collapse;
               }
+
+              #rep-invoice-print thead {
+                display: table-header-group;
+              }
+
+              #rep-invoice-print tr,
+              #rep-invoice-print .no-print-break {
+                break-inside: avoid;
+                page-break-inside: avoid;
+              }
+
               #rep-invoice-print .print-accent {
                 background: #f1f5f9 !important;
                 -webkit-print-color-adjust: exact;
@@ -1440,9 +1497,11 @@ export default function RepForm({
             <header className="flex items-start justify-between gap-6 border-b-2 border-slate-900 pb-4">
               <div className="min-w-0">
                 <div className="mb-2 h-1.5 w-16 rounded-full bg-slate-900" />
+
                 <h1 className="text-2xl font-black tracking-tight">
                   الصالح للتجارة والتوزيع
                 </h1>
+
                 <p className="mt-1 text-xs font-medium text-slate-500">
                   نظام المخزون والمبيعات · فاتورة بيع مباشر
                 </p>
@@ -1452,9 +1511,13 @@ export default function RepForm({
                 <p className="text-[11px] font-bold text-slate-500">
                   {receipt ? "فاتورة نهائية" : "مسودة فاتورة"}
                 </p>
+
                 <p className="mt-0.5 text-xl font-black leading-7">
-                  {printable.invoiceId > 0 ? `#${printable.invoiceId}` : "—"}
+                  {printable.invoiceId > 0
+                    ? `#${printable.invoiceId}`
+                    : "—"}
                 </p>
+
                 <p className="mt-1 text-[10px] text-slate-500" dir="ltr">
                   {printable.date}
                 </p>
@@ -1470,35 +1533,40 @@ export default function RepForm({
             {/* Customer / rep information */}
             <section className="no-print-break mt-4 grid grid-cols-2 gap-3">
               <div className="rounded-lg border border-slate-200 p-3">
-                <p className="text-[10px] font-semibold text-slate-500">العميل</p>
+                <p className="text-[10px] font-semibold text-slate-500">
+                  العميل
+                </p>
+
                 <p className="mt-1 break-words text-sm font-extrabold text-slate-900">
                   {printable.customer}
                 </p>
               </div>
 
               <div className="rounded-lg border border-slate-200 p-3">
-                <p className="text-[10px] font-semibold text-slate-500">مندوب المبيعات</p>
+                <p className="text-[10px] font-semibold text-slate-500">
+                  مندوب المبيعات
+                </p>
+
                 <p className="mt-1 break-words text-sm font-extrabold text-slate-900">
                   {printable.repName || "—"}
                 </p>
               </div>
-
-              {printable.placeName && (
-                <div className="col-span-2 rounded-lg border border-slate-200 p-3">
-                  <p className="text-[10px] font-semibold text-slate-500">اسم المكان / المحل</p>
-                  <p className="mt-1 break-words text-sm font-bold text-slate-900">
-                    {printable.placeName}
-                  </p>
-                </div>
-              )}
             </section>
 
             {/* Products */}
             <section className="mt-5">
               <div className="mb-2 flex items-center justify-between">
-                <h2 className="text-xs font-extrabold text-slate-800">تفاصيل الأصناف</h2>
+                <h2 className="text-xs font-extrabold text-slate-800">
+                  تفاصيل الأصناف
+                </h2>
+
                 <p className="text-[10px] text-slate-500">
-                  {printable.items.length} صنف · {printable.items.reduce((sum, item) => sum + item.quantity, 0)} قطعة
+                  {printable.items.length} صنف ·{" "}
+                  {printable.items.reduce(
+                    (sum, item) => sum + item.quantity,
+                    0
+                  )}{" "}
+                  قطعة
                 </p>
               </div>
 
@@ -1506,22 +1574,60 @@ export default function RepForm({
                 <table className="w-full border-collapse text-xs">
                   <thead className="print-accent bg-slate-100">
                     <tr className="border-b border-slate-300">
-                      <th className="w-9 px-2 py-2 text-center font-extrabold">م</th>
-                      <th className="px-3 py-2 text-right font-extrabold">الصنف</th>
-                      <th className="w-16 px-2 py-2 text-center font-extrabold">الكمية</th>
-                      <th className="w-24 px-2 py-2 text-center font-extrabold">سعر الوحدة</th>
-                      <th className="w-24 px-2 py-2 text-left font-extrabold">الإجمالي</th>
+                      <th className="w-9 px-2 py-2 text-center font-extrabold">
+                        م
+                      </th>
+
+                      <th className="px-3 py-2 text-right font-extrabold">
+                        الصنف
+                      </th>
+
+                      <th className="w-16 px-2 py-2 text-center font-extrabold">
+                        الكمية
+                      </th>
+
+                      <th className="w-24 px-2 py-2 text-center font-extrabold">
+                        سعر الوحدة
+                      </th>
+
+                      <th className="w-24 px-2 py-2 text-left font-extrabold">
+                        الإجمالي
+                      </th>
                     </tr>
                   </thead>
+
                   <tbody>
                     {printable.items.map((item, index) => (
-                      <tr key={item.productId} className="border-b border-slate-200 last:border-b-0">
-                        <td className="px-2 py-2 text-center text-slate-500">{index + 1}</td>
-                        <td className="px-3 py-2 font-semibold text-slate-900">{item.name}</td>
-                        <td className="px-2 py-2 text-center tabular-nums">{item.quantity}</td>
-                        <td className="px-2 py-2 text-center tabular-nums" dir="ltr">{formatMoney(item.unitPrice)}</td>
-                        <td className="px-2 py-2 text-left font-bold tabular-nums" dir="ltr">
-                          {formatMoney(item.quantity * item.unitPrice)}
+                      <tr
+                        key={item.productId}
+                        className="border-b border-slate-200 last:border-b-0"
+                      >
+                        <td className="px-2 py-2 text-center text-slate-500">
+                          {index + 1}
+                        </td>
+
+                        <td className="px-3 py-2 font-semibold text-slate-900">
+                          {item.name}
+                        </td>
+
+                        <td className="px-2 py-2 text-center tabular-nums">
+                          {item.quantity}
+                        </td>
+
+                        <td
+                          className="px-2 py-2 text-center tabular-nums"
+                          dir="ltr"
+                        >
+                          {formatMoney(item.unitPrice)}
+                        </td>
+
+                        <td
+                          className="px-2 py-2 text-left font-bold tabular-nums"
+                          dir="ltr"
+                        >
+                          {formatMoney(
+                            item.quantity * item.unitPrice
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -1533,48 +1639,107 @@ export default function RepForm({
             {/* Totals and payment */}
             <section className="no-print-break mt-4 grid grid-cols-2 gap-4">
               <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-xs">
-                <h2 className="mb-2 text-xs font-extrabold text-slate-800">بيانات السداد</h2>
+                <h2 className="mb-2 text-xs font-extrabold text-slate-800">
+                  بيانات السداد
+                </h2>
+
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-slate-500">نوع السداد</span>
-                  <strong className="text-left">{paymentTypeLabel(printable.paymentType)}</strong>
+                  <span className="text-slate-500">
+                    نوع السداد
+                  </span>
+
+                  <strong className="text-left">
+                    {paymentTypeLabel(printable.paymentType)}
+                  </strong>
                 </div>
+
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-slate-500">وسيلة التحصيل</span>
-                  <strong className="text-left">{paymentMethodLabel(printable.paymentMethod)}</strong>
+                  <span className="text-slate-500">
+                    وسيلة التحصيل
+                  </span>
+
+                  <strong className="text-left">
+                    {paymentMethodLabel(printable.paymentMethod)}
+                  </strong>
                 </div>
+
                 <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-2">
-                  <span className="text-slate-500">المدفوع</span>
-                  <strong className="tabular-nums" dir="ltr">{formatMoney(printable.paidAmount)}</strong>
+                  <span className="text-slate-500">
+                    المدفوع
+                  </span>
+
+                  <strong className="tabular-nums" dir="ltr">
+                    {formatMoney(printable.paidAmount)}
+                  </strong>
                 </div>
+
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-500">المتبقي</span>
-                  <strong className={`tabular-nums ${printable.remaining > 0 ? "text-red-700" : "text-emerald-700"}`} dir="ltr">
+                  <span className="text-slate-500">
+                    المتبقي
+                  </span>
+
+                  <strong
+                    className={`tabular-nums ${
+                      printable.remaining > 0
+                        ? "text-red-700"
+                        : "text-emerald-700"
+                    }`}
+                    dir="ltr"
+                  >
                     {formatMoney(printable.remaining)}
                   </strong>
                 </div>
               </div>
 
               <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-xs">
-                <h2 className="mb-2 text-xs font-extrabold text-slate-800">ملخص الفاتورة</h2>
+                <h2 className="mb-2 text-xs font-extrabold text-slate-800">
+                  ملخص الفاتورة
+                </h2>
+
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-500">إجمالي المنتجات</span>
-                  <strong className="tabular-nums" dir="ltr">{formatMoney(printable.subtotal)}</strong>
+                  <span className="text-slate-500">
+                    إجمالي المنتجات
+                  </span>
+
+                  <strong className="tabular-nums" dir="ltr">
+                    {formatMoney(printable.subtotal)}
+                  </strong>
                 </div>
+
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-500">الخصم</span>
-                  <strong className="tabular-nums" dir="ltr">-{formatMoney(printable.discount)}</strong>
+                  <span className="text-slate-500">
+                    الخصم
+                  </span>
+
+                  <strong className="tabular-nums" dir="ltr">
+                    -{formatMoney(printable.discount)}
+                  </strong>
                 </div>
+
                 <div className="mt-2 flex items-center justify-between gap-2 border-t-2 border-slate-900 pt-2">
-                  <span className="font-extrabold text-slate-900">صافي الفاتورة</span>
-                  <strong className="text-lg font-black tabular-nums" dir="ltr">{formatMoney(printable.total)}</strong>
+                  <span className="font-extrabold text-slate-900">
+                    صافي الفاتورة
+                  </span>
+
+                  <strong
+                    className="text-lg font-black tabular-nums"
+                    dir="ltr"
+                  >
+                    {formatMoney(printable.total)}
+                  </strong>
                 </div>
               </div>
             </section>
 
             {printable.note && (
               <section className="no-print-break mt-4 rounded-lg border border-slate-200 p-3 text-xs">
-                <p className="font-extrabold text-slate-700">ملاحظات</p>
-                <p className="mt-1 whitespace-pre-wrap break-words text-slate-600">{printable.note}</p>
+                <p className="font-extrabold text-slate-700">
+                  ملاحظات
+                </p>
+
+                <p className="mt-1 whitespace-pre-wrap break-words text-slate-600">
+                  {printable.note}
+                </p>
               </section>
             )}
 
@@ -1582,14 +1747,22 @@ export default function RepForm({
             <footer className="no-print-break mt-7 border-t border-slate-300 pt-3">
               <div className="grid grid-cols-2 gap-8 text-center text-[10px] text-slate-500">
                 <div>
-                  <p className="font-bold text-slate-700">توقيع المندوب</p>
+                  <p className="font-bold text-slate-700">
+                    توقيع المندوب
+                  </p>
+
                   <div className="mx-auto mt-7 w-3/4 border-b border-slate-300" />
                 </div>
+
                 <div>
-                  <p className="font-bold text-slate-700">توقيع العميل</p>
+                  <p className="font-bold text-slate-700">
+                    توقيع العميل
+                  </p>
+
                   <div className="mx-auto mt-7 w-3/4 border-b border-slate-300" />
                 </div>
               </div>
+
               <p className="mt-5 text-center text-xs font-semibold text-slate-600">
                 شكرًا لتعاملكم معنا · الصالح للتجارة والتوزيع
               </p>

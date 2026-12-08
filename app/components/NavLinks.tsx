@@ -55,10 +55,22 @@ const links: {
     roles: ["ADMIN", "REP"],
   },
   {
+    href: "/rep/quotations",
+    label: "عروض الأسعار",
+    icon: "▤",
+    roles: ["ADMIN", "REP"],
+  },
+  {
     href: "/stock-movements",
     label: "حركة المخزون",
     icon: "⇅",
     roles: ["ADMIN", "EMPLOYEE"],
+  },
+  {
+    href: "/accounting-reports",
+    label: "التقارير المحاسبية",
+    icon: "▧",
+    roles: ["ADMIN"],
   },
   {
     href: "/users",

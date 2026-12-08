@@ -8,24 +8,15 @@ import {
   UserPlus,
   Trash2,
   Contact,
+  Store,
+  Receipt,
 } from "lucide-react";
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "../../lib/prisma";
 import { getSession } from "../../lib/auth";
 import { ui } from "../../lib/ui";
-import { createCustomer } from "./actions";
-
-async function addCustomer(formData: FormData) {
-  "use server";
-
-  await createCustomer({
-    name: String(formData.get("name") ?? ""),
-    phone: String(formData.get("phone") ?? ""),
-  });
-
-  revalidatePath("/customers");
-}
+import AddCustomerForm from "./AddCustomerForm";
 
 async function deleteCustomer(formData: FormData) {
   "use server";
@@ -36,7 +27,32 @@ async function deleteCustomer(formData: FormData) {
   const id = Number(formData.get("id"));
   if (!Number.isInteger(id) || id <= 0) return;
 
-  await prisma.customer.delete({ where: { id } });
+  // لا نحذف عميل له فواتير أو تحصيلات أو طلبات أو عروض أسعار
+  const customer = await prisma.customer.findUnique({
+    where: { id },
+    select: {
+      _count: {
+        select: {
+          invoices: true,
+          payments: true,
+          orders: true,
+          quotations: true,
+        },
+      },
+    },
+  });
+
+  if (!customer) return;
+
+  const { invoices, payments, orders, quotations } = customer._count;
+  if (invoices + payments + orders + quotations > 0) return;
+
+  try {
+    await prisma.customer.delete({ where: { id } });
+  } catch (error) {
+    console.error("deleteCustomer failed:", error);
+    return;
+  }
 
   revalidatePath("/customers");
 }
@@ -103,7 +119,21 @@ async function CustomersTable() {
                       {customer.name}
                     </Link>
 
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-gray-500">
+                    <div className="mt-2 flex flex-col gap-y-2 text-xs text-gray-500">
+                      <span className="inline-flex min-w-0 items-center gap-1">
+                        <Store className="h-3.5 w-3.5 shrink-0" />
+                        <span className="break-words">
+                          {customer.shopName || "اسم المحل غير مسجل"}
+                        </span>
+                      </span>
+
+                      <span className="inline-flex min-w-0 items-center gap-1">
+                        <Receipt className="h-3.5 w-3.5 shrink-0" />
+                        <span dir="ltr" className="break-all">
+                          {customer.taxNumber || "السجل الضريبي غير مسجل"}
+                        </span>
+                      </span>
+
                       <span className="inline-flex min-w-0 items-center gap-1">
                         <Phone className="h-3.5 w-3.5 shrink-0" />
                         <span dir="ltr" className="break-all">
@@ -143,60 +173,88 @@ async function CustomersTable() {
           </div>
 
           {/* Desktop table */}
-          <div className={`${ui.tableCard} hidden overflow-hidden sm:block`}>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[600px] text-right">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className={ui.th}>الاسم</th>
-                    <th className={ui.th}>الموبايل</th>
-                    <th className={ui.th}>عدد الفواتير</th>
-                    {isAdmin && <th className={ui.th}>إجراء</th>}
-                  </tr>
-                </thead>
+      <div className={`${ui.tableCard} hidden overflow-hidden sm:block`}>
+  <div className="overflow-x-auto">
+    <table className="w-full min-w-[700px] text-right">
+      <thead className="border-b border-gray-200 bg-gray-50">
+        <tr>
+          <th className={`${ui.th} px-5 py-4`}>الاسم</th>
+          <th className={`${ui.th} px-5 py-4`}>السجل الضريبي</th>
+          <th className={`${ui.th} px-5 py-4`}>الموبايل</th>
+          <th className={`${ui.th} px-5 py-4 text-center`}>
+            عدد الفواتير
+          </th>
+          {isAdmin && (
+            <th className={`${ui.th} px-5 py-4 text-center`}>
+              إجراء
+            </th>
+          )}
+        </tr>
+      </thead>
 
-                <tbody className="divide-y divide-gray-100">
-                  {customers.map((customer) => (
-                    <tr
-                      key={customer.id}
-                      className="transition hover:bg-gray-50"
-                    >
-                      <td className={`${ui.td} font-medium`}>
-                        <Link
-                          href={`/customers/${customer.id}`}
-                          className="font-semibold text-blue-600 transition hover:text-blue-800 hover:underline"
-                        >
-                          {customer.name}
-                        </Link>
-                      </td>
+      <tbody className="divide-y divide-gray-100">
+        {customers.map((customer) => (
+          <tr
+            key={customer.id}
+            className="group transition-colors hover:bg-blue-50/40"
+          >
+            <td className={`${ui.td} px-5 py-4`}>
+              <Link
+                href={`/customers/${customer.id}`}
+                className="font-semibold text-gray-800 transition-colors hover:text-blue-700 hover:underline"
+              >
+                {customer.name}
+              </Link>
+            </td>
 
-                      <td className={ui.td}>
-                        <span dir="ltr">{customer.phone || "-"}</span>
-                      </td>
+            <td className={`${ui.td} px-5 py-4`}>
+              <span
+                dir="ltr"
+                className="inline-block text-sm text-gray-600"
+              >
+                {customer.taxNumber || "-"}
+              </span>
+            </td>
 
-                      <td className={ui.td}>{customer._count.invoices}</td>
+            <td className={`${ui.td} px-5 py-4`}>
+              <span
+                dir="ltr"
+                className="inline-block text-sm text-gray-600"
+              >
+                {customer.phone || "-"}
+              </span>
+            </td>
 
-                      {isAdmin && (
-                        <td className={`${ui.td} text-left`}>
-                          <form action={deleteCustomer}>
-                            <input
-                              type="hidden"
-                              name="id"
-                              value={customer.id}
-                            />
+            <td className={`${ui.td} px-5 py-4 text-center`}>
+              <span className="inline-flex min-w-9 items-center justify-center rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-bold text-blue-700">
+                {customer._count.invoices}
+              </span>
+            </td>
 
-                            <button type="submit" className={ui.btnDanger}>
-                              حذف
-                            </button>
-                          </form>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+            {isAdmin && (
+              <td className={`${ui.td} px-5 py-4 text-center`}>
+                <form action={deleteCustomer}>
+                  <input
+                    type="hidden"
+                    name="id"
+                    value={customer.id}
+                  />
+
+                  <button
+                    type="submit"
+                    className="inline-flex items-center justify-center rounded-lg border border-red-100 bg-red-50 px-4 py-2 text-xs font-semibold text-red-600 transition hover:border-red-200 hover:bg-red-100 active:scale-95"
+                  >
+                    حذف
+                  </button>
+                </form>
+              </td>
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</div>
         </>
       )}
     </section>
@@ -237,50 +295,12 @@ export default function CustomersPage() {
             <h2 className="font-bold text-gray-800">إضافة عميل جديد</h2>
 
             <p className="mt-1 text-xs text-gray-500">
-              أدخل اسم العميل ورقم هاتفه.
+              أدخل اسم العميل ورقم هاتفه وبيانات المحل.
             </p>
           </div>
         </div>
 
-        <form
-          action={addCustomer}
-          className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end"
-        >
-          <label className="block min-w-0 text-sm font-medium text-gray-700">
-            اسم العميل
-            <input
-              name="name"
-              placeholder="مثال: أحمد محمد"
-              required
-              maxLength={100}
-              className={`${ui.input} mt-1 w-full min-w-0`}
-            />
-          </label>
-
-          <label className="block min-w-0 text-sm font-medium text-gray-700">
-            رقم الموبايل
-            <span className="mr-1 text-xs font-normal text-gray-400">
-              (اختياري)
-            </span>
-            <input
-              name="phone"
-              type="tel"
-              inputMode="tel"
-              placeholder="01xxxxxxxxx"
-              maxLength={30}
-              className={`${ui.input} mt-1 w-full min-w-0`}
-              dir="ltr"
-            />
-          </label>
-
-          <button
-            type="submit"
-            className={`${ui.btn} flex w-full items-center justify-center gap-2 sm:col-span-2 lg:col-span-1 lg:w-auto`}
-          >
-            <UserPlus className="h-4 w-4" />
-            إضافة العميل
-          </button>
-        </form>
+        <AddCustomerForm />
       </section>
 
       {/* Customers list */}

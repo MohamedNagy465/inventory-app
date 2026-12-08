@@ -2,6 +2,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { prisma } from "./prisma";
 
 const COOKIE_NAME = "inventory_session";
 
@@ -65,9 +66,9 @@ export async function getSession(): Promise<SessionPayload | null> {
 
   if (!token) return null;
 
-  const secret = getSecret();
-
   try {
+    const secret = getSecret();
+
     const { payload } = await jwtVerify(token, secret, {
       algorithms: ["HS256"],
     });
@@ -83,12 +84,34 @@ export async function getSession(): Promise<SessionPayload | null> {
       return null;
     }
 
+    // التأكد من وجود المستخدم في قاعدة البيانات
+    const user = await prisma.user.findUnique({
+      where: {
+        id: payload.userId,
+      },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+      },
+    });
+
+    // المستخدم اتحذف أو بيانات الجلسة لم تعد مطابقة
+    if (
+      !user ||
+      user.email !== payload.email ||
+      user.role !== payload.role
+    ) {
+      return null;
+    }
+
     return {
-      userId: payload.userId,
-      email: payload.email,
-      role: payload.role,
+      userId: user.id,
+      email: user.email,
+      role: user.role as Role,
     };
-  } catch {
+  } catch (error) {
+    console.error("GET SESSION ERROR:", error);
     return null;
   }
 }

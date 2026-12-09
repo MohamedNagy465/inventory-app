@@ -1,4 +1,3 @@
-
 "use server";
 
 import { revalidatePath } from "next/cache";
@@ -14,7 +13,6 @@ type Input = {
   paymentType?: PaymentType;
   paymentMethod?: PaymentMethod | null;
   paidAmount?: number;
-  placeName?: string | null;
   items: {
     productId: number;
     quantity: number;
@@ -66,22 +64,6 @@ export async function createInvoice(input: Input): Promise<Result> {
     (!Number.isSafeInteger(input.customerId) || input.customerId <= 0)
   ) {
     return { ok: false, error: "بيانات العميل غير صحيحة" };
-  }
-
-  if (
-    input.placeName != null &&
-    typeof input.placeName !== "string"
-  ) {
-    return { ok: false, error: "اسم المكان غير صحيح" };
-  }
-
-  const placeName = (input.placeName ?? "").trim();
-
-  if (placeName.length > 120) {
-    return {
-      ok: false,
-      error: "اسم المكان لا يمكن أن يتجاوز 120 حرفًا",
-    };
   }
 
   if (!Array.isArray(input.items) || input.items.length === 0) {
@@ -165,11 +147,12 @@ export async function createInvoice(input: Input): Promise<Result> {
           select: { id: true },
         });
 
-        const cashCustomer = existingCashCustomer ??
-          await tx.customer.create({
+        const cashCustomer =
+          existingCashCustomer ??
+          (await tx.customer.create({
             data: { name: "عميل نقدي" },
             select: { id: true },
-          });
+          }));
 
         invoiceCustomerId = cashCustomer.id;
       }
@@ -358,7 +341,6 @@ export async function createInvoice(input: Input): Promise<Result> {
       const invoice = await tx.invoice.create({
         data: {
           date: saleDate,
-          placeName: placeName || null,
           customerId: invoiceCustomerId,
           userId: session.userId,
           total,

@@ -122,7 +122,7 @@ async function Content({
   ).sort((a, b) => b.remaining - a.remaining);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 print:space-y-2 print:[zoom:0.82]">
       {/* ترويسة تظهر في الطباعة فقط */}
       <div className="hidden text-center print:block">
         <h1 className="text-xl font-extrabold">
@@ -169,7 +169,7 @@ async function Content({
             عرض
           </button>
 
-          <PrintButton />
+          <PrintButton fileName={`التقرير اليومي - ${date}`} />
         </form>
 
         <div className="flex items-center gap-2 text-sm">
@@ -198,7 +198,7 @@ async function Content({
         </div>
       </section>
 
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 print:grid-cols-2">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 print:grid-cols-4 print:gap-2">
         {[
           {
             label: "المبيعات",
@@ -223,7 +223,7 @@ async function Content({
         ].map(({ label, value, Icon }) => (
           <div
             key={label}
-            className="rounded-xl border bg-white p-4 shadow-sm print:shadow-none"
+            className="rounded-xl border bg-white p-4 shadow-sm print:p-2 print:shadow-none print:break-inside-avoid"
           >
             <div className="flex items-center justify-between">
               <span className="text-sm text-gray-500">
@@ -233,15 +233,15 @@ async function Content({
               <Icon className="h-5 w-5 text-blue-600" />
             </div>
 
-            <p className="mt-2 text-2xl font-extrabold">
+            <p className="mt-2 text-2xl print:text-lg font-extrabold">
               {money(value)}
             </p>
           </div>
         ))}
       </section>
 
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 print:grid-cols-2">
-        <div className="rounded-xl border bg-white p-4 shadow-sm print:shadow-none">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 print:grid-cols-2 print:gap-2">
+        <div className="rounded-xl border bg-white p-4 shadow-sm print:p-2 print:shadow-none print:break-inside-avoid">
           <div className="flex items-center justify-between">
             <span className="text-sm text-gray-500">
               صافي اليوم
@@ -252,7 +252,7 @@ async function Content({
 
           <p
             dir="ltr"
-            className={`mt-2 text-right text-2xl font-extrabold ${
+            className={`mt-2 text-right text-2xl print:text-lg font-extrabold ${
               net < 0 ? "text-red-600" : "text-emerald-700"
             }`}
           >
@@ -265,7 +265,7 @@ async function Content({
           </p>
         </div>
 
-        <div className="rounded-xl border bg-white p-4 shadow-sm print:shadow-none">
+        <div className="rounded-xl border bg-white p-4 shadow-sm print:p-2 print:shadow-none print:break-inside-avoid">
           <div className="flex items-center justify-between">
             <span className="text-sm text-gray-500">
               نسبة الآجل من المبيعات
@@ -274,7 +274,7 @@ async function Content({
             <Percent className="h-5 w-5 text-blue-600" />
           </div>
 
-          <p className="mt-2 text-2xl font-extrabold">
+          <p className="mt-2 text-2xl print:text-lg font-extrabold">
             {creditPct.toFixed(1)}%
           </p>
 
@@ -285,8 +285,8 @@ async function Content({
         </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2 print:grid-cols-1">
-        <section className={ui.card}>
+      <div className="grid gap-4 lg:grid-cols-2 print:grid-cols-2 print:gap-2">
+        <section className={ui.card + " print:p-3 print:break-inside-avoid"}>
           <h3 className="font-bold">
             تفاصيل اليوم
           </h3>
@@ -369,7 +369,7 @@ async function Content({
         </section>
 
         {/* ملخص المصروفات: يظهر في الطباعة فقط */}
-        <section className={ui.card + " hidden print:block"}>
+        <section className={ui.card + " hidden print:block print:p-3"}>
           <h3 className="mb-2 font-bold">
             المصروفات المعتمدة
           </h3>
@@ -401,8 +401,8 @@ async function Content({
         </section>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2 print:grid-cols-1">
-        <section className={ui.card}>
+      <div className="grid gap-4 lg:grid-cols-2 print:grid-cols-2 print:gap-2">
+        <section className={ui.card + " print:p-3 print:break-inside-avoid"}>
           <h3 className="font-bold">
             المبيعات حسب طريقة الدفع
           </h3>
@@ -424,7 +424,7 @@ async function Content({
           )}
         </section>
 
-        <section className={ui.card}>
+        <section className={ui.card + " print:p-3 print:break-inside-avoid"}>
           <h3 className="font-bold">
             متبقي على العملاء من فواتير اليوم
           </h3>
@@ -621,10 +621,10 @@ async function Content({
       </section>
 
       {/* خانات التوقيع: تظهر في الطباعة فقط */}
-      <section className="hidden grid-cols-2 gap-10 pt-16 print:grid">
+      <section className="hidden grid-cols-2 gap-10 pt-16 print:grid print:pt-6">
         {["المحاسب", "المدير"].map((x) => (
           <div key={x} className="text-center text-sm">
-            <p className="mb-10 font-bold">{x}</p>
+            <p className="mb-10 font-bold print:mb-6">{x}</p>
 
             <div className="border-t border-gray-400 pt-1 text-xs text-gray-500">
               التوقيع
@@ -644,7 +644,7 @@ function Row({
   value: string;
 }) {
   return (
-    <div className="flex justify-between gap-3 py-2 text-sm">
+    <div className="flex justify-between gap-3 py-2 text-sm print:py-1">
       <span className="text-gray-600">
         {label}
       </span>
@@ -668,7 +668,7 @@ export default function Page({
         <ClipboardList className="h-7 w-7 text-blue-600" />
 
         <div>
-          <h1 className="text-2xl font-extrabold">
+          <h1 className="text-2xl print:text-lg font-extrabold">
             التقرير اليومي
           </h1>
 
@@ -687,4 +687,4 @@ export default function Page({
       </Suspense>
     </main>
   );
-}
+} 

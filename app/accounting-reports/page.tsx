@@ -1,4 +1,3 @@
-
 import { Suspense } from "react";
 import { connection } from "next/server";
 import Link from "next/link";
@@ -8,6 +7,10 @@ import {
   Wallet,
   ShoppingCart,
   TrendingUp,
+  Scale,
+  Percent,
+  ChevronRight,
+  ChevronLeft,
 } from "lucide-react";
 
 import { prisma } from "../../lib/prisma";
@@ -18,9 +21,27 @@ import {
   getDayFigures,
   isValidDate,
   riyadhToday,
+  addDays,
 } from "./data";
 
+import { getTopProducts, getDayShifts } from "./extras";
+
 import ReportForm from "./ReportForm";
+import PrintButton from "./PrintButton";
+
+const payLabels: Record<string, string> = {
+  CASH: "نقدي",
+  HALF_CREDIT: "نصف آجل",
+  CREDIT: "آجل",
+};
+
+const timeStr = (d: Date) =>
+  new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Riyadh",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).format(d);
 
 const money = (n: number) =>
   new Intl.NumberFormat("en-US", {
@@ -48,7 +69,7 @@ async function Content({
       ? p.date
       : today;
 
-  const [f, saved, reports] =
+  const [f, saved, reports, topProducts, shifts] =
     await Promise.all([
       getDayFigures(date),
 
@@ -64,14 +85,57 @@ async function Content({
         },
         take: 30,
       }),
+
+      getTopProducts(date),
+
+      getDayShifts(date),
     ]);
+
+  const prevDate = addDays(date, -1);
+  const nextDate = addDays(date, 1);
+  const hasNext = date < today;
+
+  const fuel = saved?.fuel ?? 0;
+  const otherExpenses = saved?.otherExpenses ?? 0;
+  const totalExpenses = f.purchases + fuel + otherExpenses;
+  const net = f.inputs - totalExpenses;
+  const creditPct =
+    f.sales > 0 ? (f.creditToday / f.sales) * 100 : 0;
+
+  // تجميع المتبقي من فواتير اليوم حسب العميل
+  const creditByCustomer = Array.from(
+    f.creditList
+      .reduce((map, c) => {
+        const key = c.customerId ?? 0;
+        const cur = map.get(key) ?? {
+          customerId: c.customerId,
+          name: c.customerName,
+          invoices: 0,
+          remaining: 0,
+        };
+        cur.invoices += 1;
+        cur.remaining += c.remaining;
+        map.set(key, cur);
+        return map;
+      }, new Map<number, { customerId: number | null; name: string; invoices: number; remaining: number }>())
+      .values()
+  ).sort((a, b) => b.remaining - a.remaining);
 
   return (
     <div className="space-y-5">
+      {/* ترويسة تظهر في الطباعة فقط */}
+      <div className="hidden text-center print:block">
+        <h1 className="text-xl font-extrabold">
+          التقرير اليومي
+        </h1>
+
+        <p className="text-sm">التاريخ: {date}</p>
+      </div>
+
       <section
         className={
           ui.card +
-          " flex flex-wrap items-end justify-between gap-3"
+          " flex flex-wrap items-end justify-between gap-3 print:hidden"
         }
       >
         <div>
@@ -104,10 +168,37 @@ async function Content({
           <button className={ui.btn}>
             عرض
           </button>
+
+          <PrintButton />
         </form>
+
+        <div className="flex items-center gap-2 text-sm">
+          <Link
+            href={`/accounting-reports?date=${prevDate}`}
+            className="inline-flex items-center gap-1 text-blue-600"
+          >
+            <ChevronRight className="h-4 w-4" />
+            اليوم السابق
+          </Link>
+
+          {hasNext ? (
+            <Link
+              href={`/accounting-reports?date=${nextDate}`}
+              className="inline-flex items-center gap-1 text-blue-600"
+            >
+              اليوم التالي
+              <ChevronLeft className="h-4 w-4" />
+            </Link>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-gray-300">
+              اليوم التالي
+              <ChevronLeft className="h-4 w-4" />
+            </span>
+          )}
+        </div>
       </section>
 
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 print:grid-cols-2">
         {[
           {
             label: "المبيعات",
@@ -132,7 +223,7 @@ async function Content({
         ].map(({ label, value, Icon }) => (
           <div
             key={label}
-            className="rounded-xl border bg-white p-4 shadow-sm"
+            className="rounded-xl border bg-white p-4 shadow-sm print:shadow-none"
           >
             <div className="flex items-center justify-between">
               <span className="text-sm text-gray-500">
@@ -149,7 +240,52 @@ async function Content({
         ))}
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 print:grid-cols-2">
+        <div className="rounded-xl border bg-white p-4 shadow-sm print:shadow-none">
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-gray-500">
+              صافي اليوم
+            </span>
+
+            <Scale className="h-5 w-5 text-blue-600" />
+          </div>
+
+          <p
+            dir="ltr"
+            className={`mt-2 text-right text-2xl font-extrabold ${
+              net < 0 ? "text-red-600" : "text-emerald-700"
+            }`}
+          >
+            {money(net)}
+          </p>
+
+          <p className="mt-1 text-xs text-gray-500">
+            المدخلات − (المشتريات + البنزين + المصروفات)
+            {!saved && " — المصروفات لم تُعتمد بعد"}
+          </p>
+        </div>
+
+        <div className="rounded-xl border bg-white p-4 shadow-sm print:shadow-none">
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-gray-500">
+              نسبة الآجل من المبيعات
+            </span>
+
+            <Percent className="h-5 w-5 text-blue-600" />
+          </div>
+
+          <p className="mt-2 text-2xl font-extrabold">
+            {creditPct.toFixed(1)}%
+          </p>
+
+          <p className="mt-1 text-xs text-gray-500">
+            آجل اليوم {money(f.creditToday)} من مبيعات{" "}
+            {money(f.sales)}
+          </p>
+        </div>
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-2 print:grid-cols-1">
         <section className={ui.card}>
           <h3 className="font-bold">
             تفاصيل اليوم
@@ -203,7 +339,8 @@ async function Content({
           </div>
         </section>
 
-        <section className={ui.card}>
+        {/* فورم الاعتماد: يختفي في الطباعة */}
+        <section className={ui.card + " print:hidden"}>
           <h3 className="mb-2 font-bold">
             اعتماد اليوم
           </h3>
@@ -230,11 +367,184 @@ async function Content({
             </p>
           )}
         </section>
+
+        {/* ملخص المصروفات: يظهر في الطباعة فقط */}
+        <section className={ui.card + " hidden print:block"}>
+          <h3 className="mb-2 font-bold">
+            المصروفات المعتمدة
+          </h3>
+
+          {saved ? (
+            <div className="divide-y">
+              <Row
+                label="البنزين"
+                value={money(saved.fuel)}
+              />
+
+              <Row
+                label="مصروفات أخرى"
+                value={money(saved.otherExpenses)}
+              />
+
+              {saved.note && (
+                <Row
+                  label="ملاحظات"
+                  value={saved.note}
+                />
+              )}
+            </div>
+          ) : (
+            <p className="text-sm text-gray-500">
+              لم يُعتمد تقرير لهذا اليوم بعد.
+            </p>
+          )}
+        </section>
       </div>
+
+      <div className="grid gap-4 lg:grid-cols-2 print:grid-cols-1">
+        <section className={ui.card}>
+          <h3 className="font-bold">
+            المبيعات حسب طريقة الدفع
+          </h3>
+
+          {f.byType.length === 0 ? (
+            <p className="py-3 text-sm text-gray-500">
+              لا توجد فواتير في هذا اليوم.
+            </p>
+          ) : (
+            <div className="divide-y">
+              {f.byType.map((t) => (
+                <Row
+                  key={t.type}
+                  label={`${payLabels[t.type] ?? t.type} (${t.count} فاتورة)`}
+                  value={money(t.total)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className={ui.card}>
+          <h3 className="font-bold">
+            متبقي على العملاء من فواتير اليوم
+          </h3>
+
+          {creditByCustomer.length === 0 ? (
+            <p className="py-3 text-sm text-gray-500">
+              لا يوجد متبقي من فواتير هذا اليوم.
+            </p>
+          ) : (
+            <div className="divide-y">
+              {creditByCustomer.map((c) => (
+                <Row
+                  key={c.customerId ?? 0}
+                  label={`${c.name} (${c.invoices} فاتورة)`}
+                  value={money(c.remaining)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      <section className={ui.tableCard + " overflow-x-auto"}>
+        <h3 className="p-4 pb-2 font-bold">
+          أكثر المنتجات مبيعًا
+        </h3>
+
+        {topProducts.length === 0 ? (
+          <p className="px-4 pb-4 text-sm text-gray-500">
+            لا توجد مبيعات في هذا اليوم.
+          </p>
+        ) : (
+          <table className="w-full text-right">
+            <thead className="bg-gray-50">
+              <tr>
+                {["#", "المنتج", "الكمية", "القيمة"].map((x) => (
+                  <th key={x} className={ui.th}>
+                    {x}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+
+            <tbody className="divide-y">
+              {topProducts.map((p, i) => (
+                <tr key={p.productId}>
+                  <td className={ui.td}>{i + 1}</td>
+                  <td className={ui.td}>{p.name}</td>
+                  <td className={ui.td}>{p.quantity}</td>
+                  <td className={ui.td}>{money(p.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section className={ui.tableCard + " overflow-x-auto"}>
+        <h3 className="p-4 pb-2 font-bold">
+          تفصيل الورديات المقفولة
+        </h3>
+
+        {shifts.length === 0 ? (
+          <p className="px-4 pb-4 text-sm text-gray-500">
+            لا توجد ورديات مقفولة في هذا اليوم.
+          </p>
+        ) : (
+          <table className="w-full text-right">
+            <thead className="bg-gray-50">
+              <tr>
+                {[
+                  "الموظف",
+                  "من",
+                  "إلى",
+                  "فواتير",
+                  "المبيعات",
+                  "المتوقع",
+                  "المعدود",
+                  "الفرق",
+                ].map((x) => (
+                  <th key={x} className={ui.th}>
+                    {x}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+
+            <tbody className="divide-y">
+              {shifts.map((s) => (
+                <tr key={s.id}>
+                  <td className={ui.td}>{s.userName}</td>
+                  <td className={ui.td}>{timeStr(s.periodStart)}</td>
+                  <td className={ui.td}>{timeStr(s.closedAt)}</td>
+                  <td className={ui.td}>{s.invoiceCount}</td>
+                  <td className={ui.td}>{money(s.totalSales)}</td>
+                  <td className={ui.td}>{money(s.expectedCash)}</td>
+                  <td className={ui.td}>
+                    {s.countedCash == null ? "—" : money(s.countedCash)}
+                  </td>
+                  <td
+                    className={
+                      ui.td +
+                      (s.difference && Math.abs(s.difference) > 0.009
+                        ? " font-bold text-red-600"
+                        : "")
+                    }
+                  >
+                    {s.difference == null ? "—" : money(s.difference)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
 
       <section
         className={
-          ui.tableCard + " overflow-x-auto"
+          ui.tableCard +
+          " overflow-x-auto print:hidden"
         }
       >
         <div className="flex justify-between p-4">
@@ -309,6 +619,19 @@ async function Content({
           </tbody>
         </table>
       </section>
+
+      {/* خانات التوقيع: تظهر في الطباعة فقط */}
+      <section className="hidden grid-cols-2 gap-10 pt-16 print:grid">
+        {["المحاسب", "المدير"].map((x) => (
+          <div key={x} className="text-center text-sm">
+            <p className="mb-10 font-bold">{x}</p>
+
+            <div className="border-t border-gray-400 pt-1 text-xs text-gray-500">
+              التوقيع
+            </div>
+          </div>
+        ))}
+      </section>
     </div>
   );
 }
@@ -341,7 +664,7 @@ export default function Page({
       dir="rtl"
       className={`${ui.page} space-y-5`}
     >
-      <header className="flex items-center gap-3">
+      <header className="flex items-center gap-3 print:hidden">
         <ClipboardList className="h-7 w-7 text-blue-600" />
 
         <div>

@@ -30,14 +30,16 @@ export default async function Sidebar() {
 
   return (
     <aside
-      className="
-        relative z-20 w-full min-w-0 shrink-0
-        border-b border-gray-200 bg-white
+     className="
+    relative z-20 w-full min-w-0 shrink-0
+    border-b border-gray-200 bg-white
 
-        lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)]
-        lg:w-64 lg:self-start lg:overflow-y-auto
-        lg:border-b-0 lg:border-l
-      "
+    lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)]
+    lg:w-64 lg:self-start lg:overflow-y-auto
+    lg:border-b-0 lg:border-l
+
+    print:hidden
+  "
     >
       <div className="min-w-0 p-2 sm:p-3 lg:p-5">
 

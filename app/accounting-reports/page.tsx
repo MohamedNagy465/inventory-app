@@ -122,7 +122,7 @@ async function Content({
   ).sort((a, b) => b.remaining - a.remaining);
 
   return (
-    <div className="space-y-5 print:space-y-2 print:[zoom:0.82]">
+    <div className="space-y-5 print:space-y-2 print:[zoom:0.94]">
       {/* ترويسة تظهر في الطباعة فقط */}
       <div className="hidden text-center print:block">
         <h1 className="text-xl font-extrabold">
@@ -285,8 +285,8 @@ async function Content({
         </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2 print:grid-cols-2 print:gap-2">
-        <section className={ui.card + " print:p-3 print:break-inside-avoid"}>
+      <div className="grid gap-4 lg:grid-cols-2 print:grid-cols-2 print:items-start print:gap-2">
+        <section className={ui.card + " print:row-span-3 print:p-3 print:break-inside-avoid"}>
           <h3 className="font-bold">
             تفاصيل اليوم
           </h3>
@@ -399,9 +399,7 @@ async function Content({
             </p>
           )}
         </section>
-      </div>
 
-      <div className="grid gap-4 lg:grid-cols-2 print:grid-cols-2 print:gap-2">
         <section className={ui.card + " print:p-3 print:break-inside-avoid"}>
           <h3 className="font-bold">
             المبيعات حسب طريقة الدفع
@@ -687,4 +685,4 @@ export default function Page({
       </Suspense>
     </main>
   );
-} 
+}

@@ -26,23 +26,12 @@ input, select, textarea {
 @media print {
   @page {
     size: A4;
-    margin: 0;
+    margin: 12mm;
   }
 
   html,
   body {
     background: #ffffff;
-  }
-
-  body {
-    padding: 12mm;
-  }
-
-  /* صفوف الجداول أضيق في الطباعة */
-  table th,
-  table td {
-    padding-top: 3px !important;
-    padding-bottom: 3px !important;
   }
 
   body {

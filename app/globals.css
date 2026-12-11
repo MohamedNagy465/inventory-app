@@ -38,6 +38,25 @@ input, select, textarea {
     padding: 12mm;
   }
 
+  /* منع أي ارتفاع ثابت من الـ layout يسبّب صفحة فاضية */
+  html,
+  body {
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  .min-h-screen {
+    min-height: 0 !important;
+  }
+
+  .h-screen {
+    height: auto !important;
+  }
+
+  .overflow-hidden {
+    overflow: visible !important;
+  }
+
   /* صفوف الجداول أضيق في الطباعة */
   table th,
   table td {

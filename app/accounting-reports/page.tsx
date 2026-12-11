@@ -122,7 +122,7 @@ async function Content({
   ).sort((a, b) => b.remaining - a.remaining);
 
   return (
-    <div className="space-y-5 print:space-y-2 print:[zoom:0.94]">
+    <div className="space-y-5 print:space-y-2 print:[zoom:1]">
       {/* ترويسة تظهر في الطباعة فقط */}
       <div className="hidden text-center print:block">
         <h1 className="text-xl font-extrabold">

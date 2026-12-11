@@ -26,7 +26,7 @@ input, select, textarea {
 @media print {
   @page {
     size: A4;
-    margin: 12mm;
+    margin: 0;
   }
 
   html,
@@ -35,7 +35,29 @@ input, select, textarea {
   }
 
   body {
+    padding: 12mm;
+  }
+
+  /* صفوف الجداول أضيق في الطباعة */
+  table th,
+  table td {
+    padding-top: 3px !important;
+    padding-bottom: 3px !important;
+  }
+
+  body {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+
+  /* نصوص أغمق وأوضح في الطباعة */
+  .text-gray-400,
+  .text-gray-500,
+  .text-gray-600 {
+    color: #1f2937 !important;
+  }
+
+  .text-xs {
+    font-size: 12px !important;
   }
 }
